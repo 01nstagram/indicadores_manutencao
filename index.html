@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maturidade da Manutenção</title>
+<style>
+:root{
+  --borda:#0d3b52; --lateral:#155f82; --topo:#337695; --area:#bcbcbc;
+  --botao:#9aa5ab; --texto-claro:#fff; --texto-escuro:#0a1a22; --moldura:#4b4b4f;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+body{background:var(--moldura);font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;padding:6px}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;text-align:left}
+button:focus-visible{outline:2px solid #ffd54a;outline-offset:2px}
+
+.app{height:100%;min-height:520px;display:grid;grid-template-columns:200px 1fr;grid-template-rows:1fr;border:2px solid var(--borda);background:var(--lateral)}
+
+/* Lateral */
+.lateral{background:var(--lateral);padding:6px 6px 10px;display:flex;flex-direction:column;overflow-y:auto;border-right:3px solid var(--borda)}
+.logo{height:56px;background:var(--botao);border:2px solid var(--borda);display:flex;align-items:center;padding-left:24px;font-size:20px;color:var(--texto-escuro);text-align:left;width:100%}
+.grupo{border-top:2px solid #e6eef2;margin:26px 2px 0;padding-top:8px;display:flex;flex-direction:column}
+.grupo:first-of-type{margin-top:26px}
+.item{color:var(--texto-claro);font-size:13px;padding:7px 10px;border-radius:2px;line-height:1.2;width:100%}
+.item.sub{padding-left:10px}
+.item.cab{font-size:13px}
+.item:hover{background:rgba(255,255,255,.14)}
+.item[aria-current="page"]{background:rgba(255,255,255,.22);font-weight:600}
+.grupo.espaco{margin-top:18px}
+
+/* Principal */
+.principal{display:grid;grid-template-rows:68px 1fr 34px;min-width:0;background:var(--borda);gap:3px}
+.topo{background:var(--topo);display:flex;align-items:center;padding:0 28px;gap:48px;position:relative}
+.topo h1{margin:0;font-size:24px;font-weight:400;color:var(--texto-escuro);letter-spacing:.2px}
+.topo .painel{font-size:16px;color:var(--texto-escuro)}
+.ajuda{position:absolute;right:8px;bottom:6px;width:136px;height:22px;background:var(--botao);border:2px solid var(--borda);font-size:9px;color:var(--texto-escuro);text-align:center}
+.ajuda:hover{background:#b3bdc2}
+
+.conteudo{background:var(--area);margin:0 2px;overflow:auto;padding:24px;color:#3a3a3a}
+.conteudo h2{margin:0 0 8px;font-weight:600;font-size:20px}
+.conteudo p{margin:0;max-width:60ch;line-height:1.5}
+
+.abas{background:var(--topo);display:flex;align-items:stretch;padding-left:10px;gap:2px;overflow-x:auto}
+.abas::before{content:"";flex:0 0 2px}
+.aba{flex:0 0 74px;background:var(--botao);color:var(--texto-claro);font-size:10px;padding:0 9px;margin-top:2px;display:flex;align-items:center;border:0}
+.aba:hover{background:#b0bac0}
+.aba[aria-selected="true"]{background:#c4ccd0;color:var(--texto-escuro);font-weight:600}
+
+@media (max-width:720px){
+  .app{grid-template-columns:150px 1fr}
+  .topo{gap:16px;padding:0 12px}
+  .topo h1{font-size:15px}
+  .topo .painel{font-size:12px}
+  .item{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="lateral" id="lateral" aria-label="Navegação principal"></nav>
+
+  <div class="principal">
+    <header class="topo">
+      <h1>MATURIDADE DA MANUTENÇÃO</h1>
+      <span class="painel" id="tituloPainel">PAINEL 1</span>
+      <button class="ajuda" data-rota="ajuda">AJUDA</button>
+    </header>
+
+    <main class="conteudo" id="conteudo" tabindex="-1"></main>
+
+    <div class="abas" role="tablist" aria-label="Páginas do painel" id="abas"></div>
+  </div>
+</div>
+
+<script>
+/* Estrutura de navegação. Cada rota vira uma página depois:
+   basta trocar o conteúdo de renderizar() ou apontar "arquivo" para um .html. */
+const MENU = [
+  { itens: [
+    { id:'pagina-inicial', rotulo:'PÁGINA INICIAL' },
+    { id:'painel-1', rotulo:'PAINEL 1' },
+    { id:'painel-2', rotulo:'PAINEL 2' },
+    { id:'painel-3', rotulo:'PAINEL 3' } ] },
+  { espaco:true, itens: [
+    { id:'resultados', rotulo:'RESULTADOS', cab:true },
+    { id:'nacional', rotulo:'NACIONAL' },
+    { id:'regional', rotulo:'REGIONAL' },
+    { id:'unidade', rotulo:'UNIDADE' } ] },
+  { itens: [
+    { id:'auditar', rotulo:'AUDITAR', cab:true },
+    { id:'tom', rotulo:'TOM' },
+    { id:'equipamentos-processo', rotulo:'EQUIPAMENTOS PROCESSO' },
+    { id:'equipamentos-criticos', rotulo:'EQUIPAMENTOS CRÍTICOS' },
+    { id:'custos', rotulo:'CUSTOS' },
+    { id:'estoque', rotulo:'ESTOQUE' },
+    { id:'tecnico', rotulo:'TÉCNICO' } ] },
+  { itens: [ { id:'exportar-dados', rotulo:'EXPORTAR DADOS' } ] }
+];
+const ABAS = ['PÁGINA 1','PÁGINA 2','PÁGINA 3','PÁGINA 4','PÁGINA 5'];
+
+const nomes = { 'ajuda':'AJUDA', 'inicio':'MATURIDADE DA MANUTENÇÃO' };
+MENU.forEach(g => g.itens.forEach(i => nomes[i.id] = i.rotulo));
+ABAS.forEach((a,n) => nomes['pagina-' + (n+1)] = a);
+
+const lateral = document.getElementById('lateral');
+const abas = document.getElementById('abas');
+
+/* Logo */
+const logo = document.createElement('button');
+logo.className = 'logo'; logo.textContent = 'LOGO'; logo.dataset.rota = 'pagina-inicial';
+lateral.appendChild(logo);
+
+/* Menu lateral */
+MENU.forEach(g => {
+  const div = document.createElement('div');
+  div.className = 'grupo' + (g.espaco ? ' espaco' : '');
+  g.itens.forEach(i => {
+    const b = document.createElement('button');
+    b.className = 'item' + (i.cab ? ' cab' : '');
+    b.textContent = i.rotulo; b.dataset.rota = i.id;
+    div.appendChild(b);
+  });
+  lateral.appendChild(div);
+});
+
+/* Abas inferiores */
+ABAS.forEach((a,n) => {
+  const b = document.createElement('button');
+  b.className = 'aba'; b.setAttribute('role','tab');
+  b.textContent = a; b.dataset.rota = 'pagina-' + (n+1);
+  abas.appendChild(b);
+});
+const extra = document.createElement('button');
+extra.className = 'aba'; extra.setAttribute('role','tab');
+extra.setAttribute('aria-label','Nova página'); extra.dataset.rota = 'pagina-6';
+abas.appendChild(extra);
+
+/* Navegação */
+document.addEventListener('click', e => {
+  const alvo = e.target.closest('[data-rota]');
+  if (alvo) location.hash = alvo.dataset.rota;
+});
+
+function renderizar(){
+  const rota = location.hash.slice(1) || 'painel-1';
+  const nome = nomes[rota] || 'PÁGINA ' + rota.replace('pagina-','');
+  const ehPainel = rota.startsWith('painel-');
+  if (ehPainel) document.getElementById('tituloPainel').textContent = nome;
+  else if (rota === 'pagina-inicial') document.getElementById('tituloPainel').textContent = '';
+  else if (!rota.startsWith('pagina-') ) document.getElementById('tituloPainel').textContent = nome;
+
+  document.querySelectorAll('.item').forEach(b =>
+    b.toggleAttribute('aria-current', b.dataset.rota === rota) );
+  document.querySelectorAll('.item').forEach(b => {
+    if (b.dataset.rota === rota) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.aba').forEach(b =>
+    b.setAttribute('aria-selected', b.dataset.rota === rota ? 'true':'false'));
+
+  document.getElementById('conteudo').innerHTML =
+    '<h2>' + nome + '</h2><p>Esta página ainda será estruturada.</p>';
+  document.title = nome + ' · Maturidade da Manutenção';
+}
+window.addEventListener('hashchange', renderizar);
+renderizar();
+</script>
+</body>
+</html>
