@@ -56,6 +56,8 @@ function validateAudit(audit) {
     !validId(audit.id) ||
     !isText(audit.plant, 160) ||
     !isText(audit.auditor, 160) ||
+    (audit.region != null &&
+      (typeof audit.region !== "string" || audit.region.length > 160)) ||
     !/^\d{4}-\d{2}-\d{2}$/.test(audit.date || "") ||
     Number.isNaN(Date.parse(`${audit.date}T00:00:00Z`)) ||
     new Date(`${audit.date}T00:00:00Z`).toISOString().slice(0, 10) !== audit.date ||
@@ -132,6 +134,9 @@ function validateAudit(audit) {
   return {
     id: audit.id,
     plant: audit.plant.trim(),
+    ...(typeof audit.region === "string" && audit.region.trim()
+      ? { region: audit.region.trim() }
+      : {}),
     auditor: audit.auditor.trim(),
     date: audit.date,
     status: audit.status,
@@ -169,6 +174,39 @@ function validatePhoto(photo) {
     throw apiError(400, "A imagem JPEG é inválida ou excede o limite de 4 MB.");
   }
   return { id: photo.id, auditId: photo.auditId, bytes, width: photo.w, height: photo.h };
+}
+
+function validateCalendarEvent(event) {
+  if (
+    !event ||
+    !validId(event.id) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(event.date || "") ||
+    Number.isNaN(Date.parse(`${event.date}T00:00:00Z`)) ||
+    new Date(`${event.date}T00:00:00Z`).toISOString().slice(0, 10) !== event.date ||
+    !isText(event.title, 300)
+  ) {
+    throw apiError(400, "Dados do evento inválidos.");
+  }
+  return {
+    id: event.id,
+    date: event.date,
+    title: event.title.trim(),
+  };
+}
+
+async function saveCalendarEvent(client, input) {
+  const event = validateCalendarEvent(input);
+  const result = await client.query(
+    `INSERT INTO calendar_events (id, owner_id, event_date, title)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (owner_id, id)
+     DO UPDATE SET event_date = EXCLUDED.event_date,
+                   title = EXCLUDED.title,
+                   updated_at = now()
+     RETURNING id, event_date::text AS date, title`,
+    [event.id, workspaceOwnerId, event.date, event.title],
+  );
+  return result.rows[0];
 }
 
 async function savePlant(client, plant) {
@@ -455,15 +493,54 @@ export function createApp() {
     }
   });
 
+  app.get("/api/calendar-events", async (_req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT id, event_date::text AS date, title
+         FROM calendar_events
+         WHERE owner_id = $1
+         ORDER BY event_date, title, id`,
+        [workspaceOwnerId],
+      );
+      res.json(result.rows);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.put("/api/calendar-events/:id", async (req, res, next) => {
+    try {
+      if (req.params.id !== req.body?.id)
+        throw apiError(400, "Identificador do evento inválido.");
+      res.json(await saveCalendarEvent(pool, req.body));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.delete("/api/calendar-events/:id", async (req, res, next) => {
+    try {
+      await pool.query(
+        "DELETE FROM calendar_events WHERE owner_id = $1 AND id = $2",
+        [workspaceOwnerId, req.params.id],
+      );
+      res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post("/api/import", async (req, res, next) => {
-    const { audits, photos, plants } = req.body || {};
+    const { audits, photos, plants, calendarEvents } = req.body || {};
     if (
       !Array.isArray(audits) ||
       audits.length > 1000 ||
       !Array.isArray(photos || []) ||
       (photos || []).length > 5000 ||
       !Array.isArray(plants || []) ||
-      (plants || []).length > 5000
+      (plants || []).length > 5000 ||
+      !Array.isArray(calendarEvents || []) ||
+      (calendarEvents || []).length > 5000
     ) {
       return res.status(400).json({ error: "Arquivo de importação inválido ou muito grande." });
     }
@@ -474,6 +551,8 @@ export function createApp() {
       for (const plant of plants || []) await savePlant(client, plant);
       for (const audit of audits) await saveAudit(client, audit);
       for (const photo of photos || []) await savePhoto(client, photo);
+      for (const event of calendarEvents || [])
+        await saveCalendarEvent(client, event);
       await client.query("COMMIT");
       res.json({ imported: audits.length });
     } catch (error) {
